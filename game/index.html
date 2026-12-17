@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern Twins — a spot-the-difference hunt</title>
+<style>
+  :root{
+    --ink:#2b2118; --paper:#fdf6e9; --plum:#241a33; --plum2:#33244a;
+    --amber:#f2b04e; --coral:#e4572e; --teal:#2a9d8f; --cream:#fff3d6;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif;
+    background:radial-gradient(1200px 700px at 50% -10%, #463366 0%, var(--plum) 55%, #171021 100%);
+    color:var(--cream); min-height:100vh; display:flex; flex-direction:column; align-items:center;
+    padding:14px 12px 22px; user-select:none; -webkit-user-select:none;
+  }
+  header{width:min(1320px,100%); display:flex; align-items:flex-end; justify-content:space-between; gap:12px; flex-wrap:wrap;}
+  .title{font-size:30px; font-weight:800; letter-spacing:.5px; line-height:1;}
+  .title .amp{color:var(--amber);}
+  .subtitle{opacity:.75; font-size:13px; margin-top:4px;}
+  .hud{display:flex; gap:10px; align-items:stretch; flex-wrap:wrap;}
+  .stat{background:rgba(255,243,214,.08); border:1px solid rgba(255,243,214,.18); border-radius:12px;
+        padding:6px 14px; text-align:center; min-width:86px;}
+  .stat .k{font-size:10px; letter-spacing:1.6px; text-transform:uppercase; opacity:.65;}
+  .stat .v{font-size:21px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1.15;}
+  .stat .v.warn{color:#ff8a70;}
+  #combo{color:var(--amber);}
+  .barwrap{width:min(1320px,100%); margin:12px 0 10px; display:flex; align-items:center; gap:12px;}
+  #levelName{font-weight:700; font-size:15px; white-space:nowrap;}
+  #levelSub{opacity:.65; font-size:13px; white-space:nowrap;}
+  #pips{display:flex; gap:5px; margin-left:auto;}
+  .pip{width:15px; height:15px; border-radius:50%; border:2px solid rgba(255,243,214,.55);
+       background:transparent; transition:all .25s;}
+  .pip.on{background:var(--amber); border-color:var(--amber); box-shadow:0 0 10px rgba(242,176,78,.8);}
+  #timerbar{width:min(1320px,100%); height:9px; border-radius:6px; background:rgba(255,243,214,.14); overflow:hidden;}
+  #timerfill{height:100%; width:100%; border-radius:6px;
+    background:linear-gradient(90deg,var(--teal),var(--amber)); transition:width .2s linear;}
+  #timerfill.low{background:linear-gradient(90deg,var(--coral),#ff8a70);}
+  main{position:relative; width:min(1320px,100%); margin-top:12px;}
+  .panels{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+  .panel{position:relative; border-radius:16px; overflow:hidden;
+    border:3px solid rgba(255,243,214,.25); box-shadow:0 18px 44px rgba(0,0,0,.45);
+    background:#000; line-height:0;}
+  .panel canvas{width:100%; height:auto; display:block; cursor:crosshair;}
+  .panel .tag{position:absolute; top:10px; left:10px; line-height:1; font-size:11px; font-weight:800;
+    letter-spacing:1.6px; padding:5px 10px; border-radius:999px;
+    background:rgba(36,26,51,.72); color:var(--cream); border:1px solid rgba(255,243,214,.35);}
+  .panel.shake{animation:shake .32s;}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}55%{transform:translateX(6px)}80%{transform:translateX(-3px)}}
+  #lens{position:absolute; width:190px; height:190px; border-radius:50%; pointer-events:none; display:none;
+    border:3px solid var(--amber); box-shadow:0 10px 30px rgba(0,0,0,.55), inset 0 0 0 2px rgba(0,0,0,.25);
+    z-index:5; background:#000;}
+  .controls{width:min(1320px,100%); margin-top:14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;}
+  button{font:inherit; font-weight:700; font-size:14px; color:var(--ink); background:var(--amber);
+    border:none; border-radius:999px; padding:10px 20px; cursor:pointer;
+    box-shadow:0 4px 0 #b57e2c; transition:transform .08s, box-shadow .08s;}
+  button:hover{transform:translateY(-1px); box-shadow:0 5px 0 #b57e2c;}
+  button:active{transform:translateY(2px); box-shadow:0 2px 0 #b57e2c;}
+  button.ghost{background:rgba(255,243,214,.1); color:var(--cream);
+    border:1px solid rgba(255,243,214,.35); box-shadow:none;}
+  button.ghost[aria-pressed="true"]{background:var(--teal); color:#fff; border-color:var(--teal);}
+  button:disabled{opacity:.45; cursor:default; transform:none;}
+  .keys{margin-left:auto; font-size:12.5px; opacity:.65;}
+  kbd{background:rgba(255,243,214,.14); border:1px solid rgba(255,243,214,.3); border-bottom-width:2px;
+      border-radius:5px; padding:1px 6px; font-family:inherit; font-size:11.5px;}
+  #overlay{position:absolute; inset:0; z-index:8; display:flex; align-items:center; justify-content:center;
+    background:rgba(23,16,33,.66); backdrop-filter:blur(3px); border-radius:16px;}
+  #overlay[hidden]{display:none;}
+  .card{background:linear-gradient(160deg,#3d2b5c,#2a1e40); border:1px solid rgba(255,243,214,.3);
+    border-radius:20px; padding:34px 42px; text-align:center; max-width:560px; margin:16px;
+    box-shadow:0 24px 60px rgba(0,0,0,.55);}
+  .card h1{font-size:38px; font-weight:800; line-height:1.05;}
+  .card h1 .amp{color:var(--amber);}
+  .card h2{font-size:30px; font-weight:800;}
+  .card p{margin:14px 0; line-height:1.55; opacity:.92; font-size:15.5px;}
+  .card .big{font-size:20px; font-weight:800; color:var(--amber);}
+  .card .row{display:flex; gap:10px; justify-content:center; margin-top:20px; flex-wrap:wrap;}
+  .rules{display:flex; gap:18px; justify-content:center; margin-top:16px; font-size:13px; opacity:.85; flex-wrap:wrap;}
+  .rules b{color:var(--amber);}
+  #toast{position:absolute; left:50%; top:16px; transform:translateX(-50%) translateY(-8px); z-index:9;
+    background:rgba(36,26,51,.92); border:1px solid rgba(255,243,214,.4); color:var(--cream);
+    font-weight:700; font-size:15px; padding:9px 20px; border-radius:999px; opacity:0;
+    transition:all .25s; pointer-events:none; white-space:nowrap;}
+  #toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+  footer{margin-top:16px; font-size:12px; opacity:.5; text-align:center;}
+  @media (max-width:760px){
+    .panels{grid-template-columns:1fr;}
+    .title{font-size:24px;} .card{padding:24px;} .card h1{font-size:30px;}
+    #levelSub{display:none;}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="title">Lantern <span class="amp">Twins</span></div>
+    <div class="subtitle">Two pictures, almost the same. Hunt every difference before the lanterns go out.</div>
+  </div>
+  <div class="hud">
+    <div class="stat"><div class="k">Score</div><div class="v" id="score">0</div></div>
+    <div class="stat"><div class="k">Combo</div><div class="v" id="combo">×1</div></div>
+    <div class="stat"><div class="k">Time</div><div class="v" id="time">0:00</div></div>
+    <div class="stat"><div class="k">Found</div><div class="v" id="found">0 / 0</div></div>
+  </div>
+</header>
+
+<div class="barwrap">
+  <span id="levelName">Level 1</span><span id="levelSub"></span>
+  <div id="pips" aria-label="differences found"></div>
+</div>
+<div id="timerbar"><div id="timerfill"></div></div>
+
+<main id="stage">
+  <div class="panels">
+    <div class="panel" id="panelL"><span class="tag">ORIGINAL</span><canvas id="cvL" width="640" height="480"></canvas></div>
+    <div class="panel" id="panelR"><span class="tag">TWIN</span><canvas id="cvR" width="640" height="480"></canvas></div>
+  </div>
+  <canvas id="lens" width="380" height="380"></canvas>
+  <div id="toast"></div>
+  <div id="overlay"></div>
+</main>
+
+<div class="controls">
+  <button id="btnHint">Hint · 3</button>
+  <button id="btnLens" class="ghost" aria-pressed="false">Magnifier</button>
+  <button id="btnPause" class="ghost">Pause</button>
+  <button id="btnRestart" class="ghost">Restart level</button>
+  <button id="btnMute" class="ghost" aria-pressed="false">Sound on</button>
+  <span class="keys"><kbd>H</kbd> hint &nbsp;<kbd>M</kbd> magnifier &nbsp;<kbd>P</kbd> pause &nbsp;<kbd>R</kbd> restart</span>
+</div>
+
+<footer>Click either picture where they differ. A wrong click costs 5 seconds. Eight levels, five scenes, one very patient cat.</footer>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
